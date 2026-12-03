@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "AI Accounting Agent — System Architecture",
+    "subtitle": "Ollama + MySQL, Local-only",
+    "quality_profile": "standard",
+    "viewBox": [1100, 1000]
+  },
+  "components": [
+    { "id": "user", "type": "external", "label": "พนักงานบัญชี", "sublabel": "Thai CLI", "pos": [40, 40], "size": [140, 60] },
+    { "id": "cli", "type": "frontend", "label": "CLI Interface", "sublabel": "readline", "pos": [260, 40], "size": [140, 60] },
+    { "id": "agent", "type": "backend", "label": "Agent Loop", "sublabel": "ReAct", "pos": [480, 40], "size": [140, 60], "tag": "core" },
+    { "id": "ollama", "type": "cloud", "label": "Ollama", "sublabel": "localhost", "pos": [860, 40], "size": [140, 60] },
+    { "id": "state", "type": "security", "label": "State Machine", "sublabel": "7-step gate", "pos": [260, 180], "size": [140, 60] },
+    { "id": "registry", "type": "backend", "label": "Tool Registry", "sublabel": "4 tools", "pos": [480, 180], "size": [140, 60] },
+    { "id": "ext", "type": "backend", "label": "extract_invoice", "sublabel": "OCR", "pos": [40, 340], "size": [160, 55] },
+    { "id": "check", "type": "security", "label": "self_check", "sublabel": "Validate", "pos": [240, 340], "size": [140, 55] },
+    { "id": "je", "type": "backend", "label": "create_journal_entry", "sublabel": "Draft only", "pos": [420, 340], "size": [170, 55] },
+    { "id": "submit", "type": "security", "label": "submit_for_approval", "sublabel": "Pending", "pos": [640, 340], "size": [170, 55] },
+    { "id": "mysql", "type": "database", "label": "MySQL", "sublabel": "Pool", "pos": [480, 500], "size": [140, 60] },
+    { "id": "inv", "type": "database", "label": "vendor_invoices", "sublabel": "Bills", "pos": [40, 660], "size": [160, 55] },
+    { "id": "jtbl", "type": "database", "label": "journal_entries", "sublabel": "Drafts", "pos": [240, 660], "size": [160, 55] },
+    { "id": "appr", "type": "database", "label": "approval_requests", "sublabel": "Pending", "pos": [440, 660], "size": [160, 55] }
+  ],
+  "boundaries": [
+        { "kind": "region", "label": "Agent Runtime", "wraps": ["cli","agent","state","registry","ext","check","je","submit"] },
+    { "kind": "security-group", "label": "Validation", "wraps": ["state"] }
+  ],
+  "connections": [
+    { "from": "user", "to": "cli", "label": "Thai", "variant": "emphasis" },
+    { "from": "cli", "to": "agent" },
+    { "from": "agent", "to": "state", "label": "check", "variant": "security", "fromSide": "bottom", "toSide": "top" },
+    { "from": "agent", "to": "registry", "fromSide": "bottom", "toSide": "top" },
+    { "from": "agent", "to": "ollama", "variant": "dashed" },
+    { "from": "registry", "to": "ext", "fromSide": "bottom", "toSide": "top" },
+    { "from": "registry", "to": "check", "fromSide": "bottom", "toSide": "top" },
+    { "from": "registry", "to": "je", "fromSide": "bottom", "toSide": "top" },
+    { "from": "registry", "to": "submit", "fromSide": "bottom", "toSide": "top" },
+        
+    { "from": "ext", "to": "mysql", "fromSide": "bottom", "toSide": "left" },
+    { "from": "check", "to": "mysql", "fromSide": "bottom", "toSide": "top" },
+    { "from": "je", "to": "mysql", "fromSide": "bottom", "toSide": "top" },
+    { "from": "submit", "to": "mysql", "fromSide": "bottom", "toSide": "right" },
+    { "from": "mysql", "to": "inv", "variant": "dashed", "fromSide": "bottom", "toSide": "top" },
+    { "from": "mysql", "to": "jtbl", "variant": "dashed", "fromSide": "bottom", "toSide": "top" },
+    { "from": "mysql", "to": "appr", "variant": "dashed", "fromSide": "bottom", "toSide": "top" }
+  ]
+}

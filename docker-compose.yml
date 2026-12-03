@@ -1,0 +1,90 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: accounting-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: root_secret
+      MYSQL_DATABASE: accounting_agent
+      MYSQL_USER: agent
+      MYSQL_PASSWORD: agent_secret
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./src/db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "agent", "-pagent_secret"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - accounting-network
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: accounting-ollama
+    restart: unless-stopped
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    entrypoint: >-
+      sh -c "
+        ollama serve &
+        PID=$$!
+        sleep 10
+        ollama pull llama3.1 || true
+        wait $$PID
+      "
+    healthcheck:
+      test: ["CMD-SHELL", "ollama list >/dev/null 2>&1"]
+      interval: 30s
+      timeout: 15s
+      retries: 10
+      start_period: 120s
+    networks:
+      - accounting-network
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: accounting-agent
+    restart: unless-stopped
+    depends_on:
+      - mysql
+    environment:
+      OLLAMA_BASE_URL: http://host.docker.internal:11434/v1
+      OLLAMA_MODEL: llama3.1
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_USER: agent
+      DB_PASSWORD: agent_secret
+      DB_NAME: accounting_agent
+      APPROVAL_THRESHOLD: 1000
+      AGENT_MAX_TURNS: 10
+      LOG_LEVEL: info
+    stdin_open: true
+    tty: true
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - accounting-network
+    command: >-
+      sh -c "
+        echo 'Waiting 15s for MySQL...'
+        sleep 15
+        echo 'Starting AI Accounting Agent...'
+        echo 'Connect to Ollama at: http://host.docker.internal:11434'
+        node dist/index.js
+      "
+
+volumes:
+  mysql_data:
+  ollama_data:
+
+networks:
+  accounting-network:
+    driver: bridge

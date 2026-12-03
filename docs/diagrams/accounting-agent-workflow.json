@@ -1,0 +1,62 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "AI Accounting Agent — 7-Step Workflow",
+    "subtitle": "extract → self-check → journal → self-check → approval",
+    "animation": "trace",
+    "quality_profile": "standard",
+    "viewBox": [1200, 700],
+    "views": [
+      { "id": "extract", "label": "1–2: Extract & Check", "focus": ["upload","extract","db_save","check1","gate1"] },
+      { "id": "journal", "label": "3–5: Journal & Check", "focus": ["gate1","journal","db_journal","check2","gate2"] },
+      { "id": "approval", "label": "6–7: Confirm & Submit", "focus": ["gate2","confirm","submit","done"] }
+    ]
+  },
+  "lanes": [
+    { "id": "user", "label": "พนักงานบัญชี" },
+    { "id": "tools", "label": "Tools" },
+    { "id": "db", "label": "MySQL" },
+    { "id": "policy", "label": "หยุด", "variant": "exception" }
+  ],
+  "phases": [
+    { "id": "phase1", "label": "Extract", "fromCol": 0, "toCol": 1 },
+    { "id": "phase2", "label": "Check 1", "fromCol": 2, "toCol": 2, "variant": "security" },
+    { "id": "phase3", "label": "Journal", "fromCol": 3, "toCol": 3, "variant": "emphasis" },
+    { "id": "phase4", "label": "Check 2", "fromCol": 4, "toCol": 4, "variant": "security" },
+    { "id": "phase5", "label": "Submit", "fromCol": 5, "toCol": 5, "variant": "emphasis" }
+  ],
+  "mainPath": ["upload","extract","db_save","check1","gate1","journal","db_journal","check2","gate2","confirm","submit","done"],
+  "nodes": [
+    { "id": "upload", "lane": "user", "col": 0, "type": "external", "label": "อัปโหลดบิล" },
+    { "id": "extract", "lane": "tools", "col": 1, "type": "backend", "label": "extract_invoice", "width": 120 },
+    { "id": "db_save", "lane": "db", "col": 1, "type": "database", "label": "vendor_invoices", "width": 120 },
+    { "id": "check1", "lane": "tools", "col": 2, "type": "security", "label": "self_check" },
+    { "id": "gate1", "lane": "policy", "col": 2, "type": "security", "label": "ผ่าน?", "tag": "GATE" },
+    { "id": "journal", "lane": "tools", "col": 3, "type": "backend", "label": "create_journal_entry", "width": 150 },
+    { "id": "db_journal", "lane": "db", "col": 3, "type": "database", "label": "journal_entries", "width": 120 },
+    { "id": "check2", "lane": "tools", "col": 4, "type": "security", "label": "self_check" },
+    { "id": "gate2", "lane": "policy", "col": 4, "type": "security", "label": "ผ่าน?", "tag": "GATE" },
+    { "id": "confirm", "lane": "user", "col": 5, "type": "external", "label": "ยืนยัน" },
+    { "id": "submit", "lane": "tools", "col": 5, "type": "security", "label": "submit_for_approval", "width": 150 },
+    { "id": "done", "lane": "db", "col": 5, "type": "database", "label": "approval_requests", "width": 120 }
+  ],
+  "edges": [
+    { "from": "upload", "to": "extract", "label": "fileUrl", "variant": "emphasis" },
+    { "from": "extract", "to": "db_save" },
+    { "from": "db_save", "to": "check1", "label": "invoiceId" },
+    { "from": "check1", "to": "gate1", "variant": "security" },
+    { "from": "gate1", "to": "journal", "label": "passed", "variant": "emphasis" },
+    { "from": "journal", "to": "db_journal" },
+    { "from": "db_journal", "to": "check2", "label": "entryId" },
+    { "from": "check2", "to": "gate2", "variant": "security" },
+    { "from": "gate2", "to": "confirm", "label": "passed", "variant": "emphasis" },
+    { "from": "confirm", "to": "submit", "label": "ยืนยัน", "variant": "emphasis" },
+    { "from": "submit", "to": "done", "label": "requestId" }
+  ],
+  "cards": [
+    { "dot": "rose", "title": "ห้ามข้ามขั้นตอน", "items": ["self_check ต้องผ่านก่อนทุกขั้น", "Agent ไม่สามารถเรียก tool นอก state ได้"] },
+    { "dot": "emerald", "title": "สิทธิ์จำกัด", "items": ["สร้างได้แค่ draft", "มนุษย์ยืนยันก่อนส่ง", "ข้อมูล local เท่านั้น"] },
+    { "dot": "cyan", "title": "ความถูกต้อง", "items": ["เงินต้องตรง ±0.01", "บิลไม่ใช่อนาคต", "debit ≠ credit"] }
+  ]
+}
